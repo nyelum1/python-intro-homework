@@ -1,6 +1,8 @@
 import os
 import requests
 
+from data_cleaning import clean_records, export_to_csv, get_area, get_capital
+
 API_URL = "https://api.restcountries.com/countries/v5?response_fields=names.common,capitals,region,population,area"
 
 
@@ -31,26 +33,6 @@ def fetch_data(api_key, limit=100):
 
 # ---------- Parsing ----------
 
-def get_capital(record):
-    """Return the first capital's name, or N/A if there isn't one."""
-    capitals = record.get("capitals")
-    if capitals:
-        return capitals[0].get("name", "N/A")
-    return "N/A"
-
-
-def get_area(record):
-    """Return the area as a number, or 0 if it's missing."""
-    area = record.get("area")
-    if isinstance(area, (int, float)):
-        return area
-    if isinstance(area, dict):
-        for value in area.values():
-            if isinstance(value, (int, float)):
-                return value
-    return 0
-
-
 def process_data(records):
     """Turn raw API records into simple country dictionaries."""
     countries = []
@@ -60,7 +42,7 @@ def process_data(records):
             "capital": get_capital(record),
             "region": record.get("region") or "N/A",
             "population": record.get("population") or 0,
-            "area": get_area(record),
+            "area": get_area(record) or 0,
         })
     return countries
 
@@ -132,14 +114,24 @@ def display_comparison(first, second):
         print("\nBoth have the same population.")
 
 
+def display_export_summary(path, row_count, skipped):
+    """Print what was exported and what was skipped."""
+    total_skipped = sum(skipped.values())
+    print(f"\nExported {row_count} countries to {path}")
+    print(f"Skipped {total_skipped} record(s):")
+    for reason, count in skipped.items():
+        print(f"  {reason}: {count}")
+
+
 def show_menu():
     print()
     print("=== Country Explorer ===")
     print("1. Search by name")
     print("2. Filter by region")
     print("3. Compare two countries")
-    print("4. Quit")
-    return input("Choose an option (1-4): ").strip()
+    print("4. Export cleaned data to CSV")
+    print("5. Quit")
+    return input("Choose an option (1-5): ").strip()
 
 
 # ---------- Main program ----------
@@ -186,11 +178,20 @@ def main():
                 display_comparison(first, second)
 
         elif choice == "4":
+            cleaned, skipped = clean_records(records)
+            try:
+                path = export_to_csv(cleaned)
+            except OSError:
+                print("Could not write the CSV file. Check that it isn't open in another program.")
+                continue
+            display_export_summary(path, len(cleaned), skipped)
+
+        elif choice == "5":
             print("Goodbye!")
             break
 
         else:
-            print("Invalid choice. Please enter a number from 1 to 4.")
+            print("Invalid choice. Please enter a number from 1 to 5.")
 
 
 if __name__ == "__main__":
