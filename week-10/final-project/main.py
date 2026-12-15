@@ -27,6 +27,28 @@ def fetch_data(api_key, limit=100):
     return records
 
 
+def get_capital(record):
+    """Return the first capital's name, or N/A if there isn't one."""
+    capitals = record.get("capitals")
+    if capitals:
+        return capitals[0].get("name", "N/A")
+    return "N/A"
+
+
+def process_data(records):
+    """Turn raw API records into simple country dictionaries."""
+    countries = []
+    for record in records:
+        countries.append({
+            "name": record.get("names", {}).get("common", "Unknown"),
+            "capital": get_capital(record),
+            "region": record.get("region") or "N/A",
+            "population": record.get("population") or 0,
+            "area": record.get("area") or 0,
+        })
+    return countries
+
+
 def main():
     api_key = os.environ.get("RESTCOUNTRIES_API_KEY")
     if not api_key:
@@ -38,8 +60,10 @@ def main():
         print("Could not load country data. Check your connection and API key.")
         return
 
-    print(f"Fetched {len(records)} countries.")
-    print(records[0])
+    countries = process_data(records)
+    print(f"Loaded {len(countries)} countries.")
+    for country in countries[:3]:
+        print(country)
 
 
 if __name__ == "__main__":
